@@ -7,7 +7,7 @@
  let user=null,profile=null,tab="home",generation=0,busy=false,recovery=false,searchTerm="",routeArg="",ready=false;
  const E=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
  function message(v="",error=false){notice.textContent=v;notice.hidden=!v;notice.className="alert "+(error?"alert-danger":"alert-success");}
- const fail=e=>message(e?.message||"Операция не выполнена.",true);
+ const fail=e=>{const s=e?.message||"Операция не выполнена.";message(({email_not_confirmed:"Почта не подтверждена. Подтвердите её или обратитесь к администратору.",over_email_send_rate_limit:"Достигнут лимит отправки писем. Не повторяйте регистрацию многократно.",email_address_invalid:"Укажите действительный адрес электронной почты.",signup_disabled:"Регистрация отключена в настройках Supabase.",invalid_credentials:"Неверный email или пароль."})[e?.code]||s,true);};
  async function ok(q){const r=await q;if(r.error)throw r.error;return r.data;}
  const q=(t,cols="*")=>db.from(t).select(cols);
  const all=t=>ok(q(t));
@@ -22,7 +22,7 @@
  function navAuth(){logout.hidden=!user;authLink.textContent=user?"Мой кабинет":"Начать учиться";authLink.href=user?"#profile":"#register";}
  async function handleRoute(){if(!ready)return;const r=route();navAuth();message();if(recovery){auth("new-password");return;}if(r==="main-content")return;
  if(r==="home"){++generation;home.hidden=false;root.hidden=true;if(user){try{const [c,l,v,a]=await Promise.all([all("courses"),all("lessons"),all("video_lessons"),all("assignments")]);document.getElementById("live-metrics").innerHTML=[["Учебных материалов",l.length],["Направлений",c.length],["Видеоуроков",v.length],["Домашних заданий",a.length]].map(([n,x])=>'<div class="metric-item"><div class="metric-value">'+E(x)+'</div><div class="metric-label">'+n+'</div></div>').join("");}catch(e){fail(e);}}else document.getElementById("live-metrics").textContent="";return;}
- if(["login","register","reset"].includes(r)){++generation;if(user&&r!=="reset"){navigate("profile");return;}auth(r);return;}
+ if(["login","register","reset"].includes(r)){++generation;if(user&&r==="register"){publicPage("Регистрация нового аккаунта",'<p>Вы уже вошли в аккаунт. Чтобы зарегистрировать нового пользователя, выйдите из текущего аккаунта или откройте сайт в приватном окне.</p><div class="live-actions"><button type="button" class="btn btn-success" data-action="logout-register">Выйти и зарегистрироваться</button><a class="btn btn-outline-light" href="#profile">Вернуться в кабинет</a></div>');return;}if(user&&r==="login"){navigate("profile");return;}auth(r);return;}
  if(!user){++generation;auth("login");message("Войдите или зарегистрируйтесь, чтобы открыть этот раздел.");return;}
  if(["profile","teacher","admin"].includes(r)){const expected={profile:"student",teacher:"teacher",admin:"admin"}[r];if(r!=="profile"&&profile?.role!==expected){++generation;publicPage("Доступ ограничен",'<p>Этот кабинет доступен только пользователям с соответствующей ролью.</p><a href="#profile" class="btn btn-success">Мой кабинет</a>');return;}const aliases={students:"groups",settings:"profile",content:"courses"};tab=aliases[routeArg]||routeArg||"overview";await render();return;}
  if(r==="assignments"){tab="tasks";await render();return;}
@@ -56,7 +56,7 @@
  function auth(mode="login"){showPage();
   logout.hidden=!user;let h="",title="";
   const email=field("email","Email","email","","required autocomplete=email");
-  const pass=field("password","Пароль (от 12 символов)","password","","required minlength=12 maxlength=128 autocomplete=new-password");
+  const pass=field("password","Пароль (минимум 12 символов)","password","","required minlength=12 maxlength=128 autocomplete=new-password");
   if(mode==="register"){title="Регистрация";h=form("register",field("name","Имя","text","","required maxlength=100 autocomplete=name")+email+pass,"Зарегистрироваться")+"<p>После регистрации подтвердите адрес по письму. Роль студента назначается автоматически.</p>";}
   else if(mode==="reset"){title="Восстановление пароля";h=form("reset",email,"Отправить ссылку");}
   else if(mode==="new-password"){title="Новый пароль";h=form("new-password",pass,"Сохранить пароль");}
@@ -174,13 +174,13 @@
  }
  db.auth.onAuthStateChange((event,session)=>{
   if(event==="PASSWORD_RECOVERY"){recovery=true;setTimeout(()=>auth("new-password"),0);}
-  else if(event==="SIGNED_OUT"){user=null;profile=null;generation++;setTimeout(()=>{ready=true;navigate("home");},0);}
+  else if(event==="SIGNED_OUT"){user=null;profile=null;generation++;ready=true;setTimeout(()=>handleRoute().catch(fail),0); }
   else if(event==="SIGNED_IN"||event==="INITIAL_SESSION"){if(!recovery)setTimeout(()=>{if(session)refresh().catch(fail);else{ready=true;handleRoute().catch(fail);}},0);}
  });
  document.addEventListener("click",async e=>{
   const b=e.target.closest("[data-tab],[data-action]");if(!b)return;message();
   if(b.dataset.tab){e.preventDefault();selectedCourse=null;navigate("cabinet/"+b.dataset.tab);return;}
-  const a=b.dataset.action;if(a.startsWith("auth-")){navigate(a.slice(5));return;}
+  const a=b.dataset.action;if(a==="logout-register"){try{await ok(db.auth.signOut());user=null;profile=null;recovery=false;ready=true;navigate("register");}catch(e){fail(e);}return;}if(a.startsWith("auth-")){navigate(a.slice(5));return;}
   if(a==="reload"){await refresh();return;}
   if(a==="open-course"){const c=await all("courses");const found=c.find(x=>String(x.id)===b.dataset.id);if(found)navigate("course/"+encodeURIComponent(found.title));return;}
   if(a==="all-courses"){navigate("courses");return;}
@@ -194,13 +194,14 @@
  });
  logout.addEventListener("click",async()=>{try{await ok(db.auth.signOut());user=null;profile=null;recovery=false;generation++;navigate("home");message("Вы вышли из аккаунта.");}catch(e){fail(e);}});
  window.addEventListener("hashchange",()=>handleRoute().catch(fail));
+ document.addEventListener("invalid",e=>{const f=e.target.form;if(f?.dataset.act==="register")message(e.target.name==="password"?"Пароль должен содержать не менее 12 символов.":e.target.name==="email"?"Введите корректный email.":"Заполните имя.",true);},true);
  document.addEventListener("submit",async e=>{
   const f=e.target;if(f.id==="demoSearch"){e.preventDefault();navigate("search/"+encodeURIComponent(f.querySelector("input").value.trim()));return;}if(!f.matches("form[data-act]"))return;e.preventDefault();if(busy)return;
-  busy=true;const b=f.querySelector("button[type=submit]");b.disabled=true;message();
+  busy=true;const b=f.querySelector("button[type=submit]"),originalLabel=b.textContent;b.disabled=true;b.textContent="Отправка…";message();
   const v=Object.fromEntries(new FormData(f)),a=f.dataset.act;
   try{
    if(a==="search"){navigate("search/"+encodeURIComponent(v.query||""));return;}
-   if(a==="register"){const r=await ok(db.auth.signUp({email:v.email.trim(),password:v.password,options:{data:{display_name:v.name.trim()},emailRedirectTo:redirect.href}}));f.reset();if(r.session){location.hash="#profile";await refresh();}else{auth();message("Если регистрация доступна, проверьте письмо подтверждения. Без подтверждения вход невозможен.");}return;}
+   if(a==="register"){const r=await ok(db.auth.signUp({email:v.email.trim(),password:v.password,options:{data:{display_name:v.name.trim()},emailRedirectTo:redirect.href}}));f.reset();if(r.session){location.hash="#profile";await refresh();}else{history.replaceState(null,"","#login");auth();message("Если регистрация доступна, проверьте письмо подтверждения. Если письма нет, обратитесь к администратору: требуется настройка SMTP.");}return;}
    if(a==="login"){await ok(db.auth.signInWithPassword({email:v.email.trim(),password:v.password}));f.reset();location.hash="#profile";await refresh();return;}
    if(a==="reset"){await ok(db.auth.resetPasswordForEmail(v.email.trim(),{redirectTo:redirect.href}));message("Если аккаунт существует и отправка почты настроена, проверьте письмо.");f.reset();return;}
    if(a==="new-password"){await ok(db.auth.updateUser({password:v.password}));recovery=false;await refresh();message("Пароль обновлён.");return;}
@@ -221,6 +222,6 @@
    else if(a==="schedule")await ok(db.from("class_schedule").insert({group_id:Number(v.group_id),title:v.title,starts_at:new Date(v.starts_at).toISOString()}));
    else throw Error("Неизвестная операция");
    await handleRoute();message("Изменения сохранены в базе данных.");
-  }catch(e){fail(e);}finally{busy=false;b.disabled=false;}
+  }catch(e){fail(e);}finally{busy=false;b.disabled=false;b.textContent=originalLabel;}
  });
 })("sb_publishable_5aA-ptioptg2kSJoDrOoHg_2_JqIFxF");
