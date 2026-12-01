@@ -1,0 +1,19 @@
+name: Source & content checks
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+jobs:
+  static-qa:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install static test prerequisites
+        run: python -m pip install pytest jinja2 python-docx
+      - name: Compile Python sources
+        run: python -m compileall -q app.py academy_features.py config.py security_features.py scripts tests
+      - name: Check templates, routes and course documents
+        run: python -m pytest -q tests/test_static_studio.py

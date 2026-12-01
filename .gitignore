@@ -1,0 +1,14 @@
+# Never commit private local or production database credentials
+.env
+.env.*
+!.env.example
+.venv/
+__pycache__/
+*.pyc
+instance/
+*.sqlite
+*.sqlite3
+*.db
+*.log
+.pytest_cache/
+dist/
