@@ -2,13 +2,16 @@
  "use strict";
  const root=document.getElementById("root"), notice=document.getElementById("notice"), logout=document.getElementById("logout"),home=document.getElementById("demo-home"),authLink=document.getElementById("auth-link");
  if(!window.supabase?.createClient){root.hidden=false;root.textContent="Не удалось загрузить библиотеку авторизации. Проверьте интернет и обновите страницу.";return;}
+ function deadline(promise,label="Запрос",ms=18000){
+  let timer;return Promise.race([Promise.resolve(promise),new Promise((_,reject)=>{timer=setTimeout(()=>reject(new Error(label+": сервер не ответил вовремя. Обновите страницу. Если регистрировались, попробуйте войти, не создавая аккаунт повторно.")),ms);})]).finally(()=>clearTimeout(timer));
+ }
  const db=window.supabase.createClient("https://yjszvesembgvujvihrwg.supabase.co",key,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true,storage:window.sessionStorage,storageKey:"gca-live-auth-v1"}});
  const redirect=new URL("./",location.href);redirect.search="";redirect.hash="";
  let user=null,profile=null,tab="home",generation=0,busy=false,recovery=false,searchTerm="",routeArg="",ready=false;
  const E=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
  function message(v="",error=false){notice.textContent=v;notice.hidden=!v;notice.className="alert "+(error?"alert-danger":"alert-success");}
  const fail=e=>{const s=e?.message||"Операция не выполнена.";message(({email_not_confirmed:"Почта не подтверждена. Подтвердите её или обратитесь к администратору.",over_email_send_rate_limit:"Достигнут лимит отправки писем. Не повторяйте регистрацию многократно.",email_address_invalid:"Укажите действительный адрес электронной почты.",signup_disabled:"Регистрация отключена в настройках Supabase.",invalid_credentials:"Неверный email или пароль."})[e?.code]||s,true);};
- async function ok(q){const r=await q;if(r.error)throw r.error;return r.data;}
+ async function ok(q){const r=await deadline(q);if(r.error)throw r.error;return r.data;}
  const q=(t,cols="*")=>db.from(t).select(cols);
  const all=t=>ok(q(t));
  const roles={student:"Студент",teacher:"Преподаватель",admin:"Администратор"};
@@ -57,7 +60,7 @@
   logout.hidden=!user;let h="",title="";
   const email=field("email","Email","email","","required autocomplete=email");
   const pass=field("password","Пароль (минимум 12 символов)","password","","required minlength=12 maxlength=128 autocomplete=new-password");
-  if(mode==="register"){title="Регистрация";h=form("register",field("name","Имя","text","","required maxlength=100 autocomplete=name")+email+pass,"Зарегистрироваться")+"<p>После регистрации подтвердите адрес по письму. Роль студента назначается автоматически.</p>";}
+  if(mode==="register"){title="Регистрация";h=form("register",field("name","Имя","text","","required maxlength=100 autocomplete=name")+email+pass,"Зарегистрироваться")+"<p>Роль студента назначается автоматически. Если аккаунт уже создан, используйте вход.</p>";}
   else if(mode==="reset"){title="Восстановление пароля";h=form("reset",email,"Отправить ссылку");}
   else if(mode==="new-password"){title="Новый пароль";h=form("new-password",pass,"Сохранить пароль");}
   else{title="Вход";h=form("login",email+field("password","Пароль","password","","required autocomplete=current-password"),"Войти");}
@@ -167,21 +170,31 @@
    if(n===generation){if(standalone)publicPage(({courses:"Курсы программирования",theory:"Теория",practice:"Практика",materials:"Библиотека материалов",search:"Поиск",videos:"Видеоуроки",contact:"Обратная связь",lesson:"Учебный материал"})[tab]||"Обучение",body);else shell(body);}
   }catch(e){if(n===generation){showPage();fail(e);root.innerHTML=`<section class="auth-card"><h1>Не удалось загрузить кабинет</h1>${button("reload","Повторить")}</section>`;logout.hidden=false;}}
  }
- async function refresh(){
-  const r=await db.auth.getUser();
-  if(r.error||!r.data.user){user=null;profile=null;ready=true;await handleRoute();return;}
-  user=r.data.user;profile=await ok(q("profiles").eq("id",user.id).single());ready=true;navAuth();if(recovery){auth("new-password");return;}await handleRoute();
+ async function acceptSession(session,goToCabinet=false){
+  if(!session?.user){user=null;profile=null;ready=true;await handleRoute();return;}
+  user=session.user;profile=null;ready=true;navAuth();
+  if(recovery){auth("new-password");return;}
+  if(goToCabinet)history.replaceState(null,"","#profile");
+  showPage();root.innerHTML='<section class="auth-card"><h1>Вход выполнен</h1><p>Загружаем ваш кабинет…</p></section>';
+  try{profile=await ok(q("profiles").eq("id",user.id).single());await handleRoute();}
+  catch(e){showPage();root.innerHTML='<section class="auth-card"><h1>Аккаунт активен</h1><p>Не удалось загрузить кабинет. Повторите загрузку или обновите страницу.</p>'+button("reload","Загрузить кабинет")+'</section>';fail(e);}
  }
+ async function refresh(){const r=await deadline(db.auth.getSession(),"Проверка сессии");if(r.error)throw r.error;await acceptSession(r.data.session);}
+ 
  db.auth.onAuthStateChange((event,session)=>{
-  if(event==="PASSWORD_RECOVERY"){recovery=true;setTimeout(()=>auth("new-password"),0);}
-  else if(event==="SIGNED_OUT"){user=null;profile=null;generation++;ready=true;setTimeout(()=>handleRoute().catch(fail),0); }
-  else if(event==="SIGNED_IN"||event==="INITIAL_SESSION"){if(!recovery)setTimeout(()=>{if(session)refresh().catch(fail);else{ready=true;handleRoute().catch(fail);}},0);}
+  // No Supabase calls from the auth callback. Explicit login and signup own their session transition.
+  if(event==="PASSWORD_RECOVERY"){recovery=true;user=session?.user||null;ready=true;setTimeout(()=>auth("new-password"),0);return;}
+  if(event==="SIGNED_OUT"){user=null;profile=null;generation++;ready=true;if(!busy)setTimeout(()=>handleRoute().catch(fail),0);return;}
+  if(event==="INITIAL_SESSION"||event==="SIGNED_IN"){
+   if(busy||recovery||(event==="SIGNED_IN"&&user?.id===session?.user?.id))return;
+   setTimeout(()=>{if(!busy&&!recovery&&(!ready||user?.id!==session?.user?.id))acceptSession(session).catch(fail);},0);
+  }
  });
  document.addEventListener("click",async e=>{
   const b=e.target.closest("[data-tab],[data-action]");if(!b)return;message();
   if(b.dataset.tab){e.preventDefault();selectedCourse=null;navigate("cabinet/"+b.dataset.tab);return;}
   const a=b.dataset.action;if(a==="logout-register"){try{await ok(db.auth.signOut());user=null;profile=null;recovery=false;ready=true;navigate("register");}catch(e){fail(e);}return;}if(a.startsWith("auth-")){navigate(a.slice(5));return;}
-  if(a==="reload"){await refresh();return;}
+  if(a==="reload"){try{await refresh();}catch(e){fail(e);}return;}
   if(a==="open-course"){const c=await all("courses");const found=c.find(x=>String(x.id)===b.dataset.id);if(found)navigate("course/"+encodeURIComponent(found.title));return;}
   if(a==="all-courses"){navigate("courses");return;}
   if(a==="progress"&&user){b.disabled=true;try{
@@ -201,8 +214,8 @@
   const v=Object.fromEntries(new FormData(f)),a=f.dataset.act;
   try{
    if(a==="search"){navigate("search/"+encodeURIComponent(v.query||""));return;}
-   if(a==="register"){const r=await ok(db.auth.signUp({email:v.email.trim(),password:v.password,options:{data:{display_name:v.name.trim()},emailRedirectTo:redirect.href}}));f.reset();if(r.session){location.hash="#profile";await refresh();}else{history.replaceState(null,"","#login");auth();message("Если регистрация доступна, проверьте письмо подтверждения. Если письма нет, обратитесь к администратору: требуется настройка SMTP.");}return;}
-   if(a==="login"){await ok(db.auth.signInWithPassword({email:v.email.trim(),password:v.password}));f.reset();location.hash="#profile";await refresh();return;}
+   if(a==="register"){const r=await ok(db.auth.signUp({email:v.email.trim(),password:v.password,options:{data:{display_name:v.name.trim()},emailRedirectTo:redirect.href}}));f.reset();if(r.session){await acceptSession(r.session,true);}else{history.replaceState(null,"","#login");auth();message("Регистрация отправлена. Попробуйте войти. Если требуется подтверждение почты, проверьте письмо или обратитесь к администратору.");}return;}
+   if(a==="login"){const r=await ok(db.auth.signInWithPassword({email:v.email.trim(),password:v.password}));f.reset();await acceptSession(r.session,true);return;}
    if(a==="reset"){await ok(db.auth.resetPasswordForEmail(v.email.trim(),{redirectTo:redirect.href}));message("Если аккаунт существует и отправка почты настроена, проверьте письмо.");f.reset();return;}
    if(a==="new-password"){await ok(db.auth.updateUser({password:v.password}));recovery=false;await refresh();message("Пароль обновлён.");return;}
    if(!user||!profile)throw Error("Войдите в аккаунт.");
