@@ -1,0 +1,73 @@
+/* Тёмный фон сайта */
+body {
+  background: #161d29;
+  color: #f1f2f6;
+}
+
+/* Карточки языков */
+.language-card {
+  transition: transform 0.2s ease, box-shadow 0.2s ease;
+}
+
+.language-card:hover {
+  transform: translateY(-5px);
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.4);
+}
+
+/* Названия языков */
+.language-card .lang-title {
+  color: #ffc107; /* жёлтый */
+  margin-top: 10px;
+  transition: color 0.2s ease;
+}
+
+/* Количество материалов */
+.language-card .lang-count {
+  color: #aaa;
+  transition: color 0.2s ease;
+}
+
+/* Подсветка при наведении */
+.language-card:hover .lang-title {
+  color: #ffda55; /* светлее жёлтый */
+}
+
+.language-card:hover .lang-count {
+  color: #ffc107;
+}
+
+:root{--academy-green:#65ddb0;--academy-gold:#f6c24e}html{scroll-behavior:smooth}body{background:radial-gradient(ellipse at top left,#16372f,#13212c 45%,#0e1620 90%);color:#eaf5f1;min-height:100vh;font-family:Inter,system-ui,-apple-system,"Segoe UI",sans-serif}.navbar{background:#0e1b23!important;border-bottom:1px solid #2d5445}.navbar-brand{text-transform:none!important;letter-spacing:0!important;color:#eafff2!important}.brand-mark{display:inline-grid;place-items:center;width:33px;height:33px;background:var(--academy-green);color:#102820;border-radius:10px;margin-right:8px}.hero-panel{background:linear-gradient(135deg,#164739,#202c3c);border:1px solid #356455;color:#f4fff6;padding:4rem 1.5rem!important}.hero-panel h1{color:#f5fff6!important;font-weight:800;letter-spacing:-.04em}.hero-panel .lead{max-width:650px;margin:auto auto 1.5rem;color:#c8dfd3}.eyebrow{text-transform:uppercase;letter-spacing:.16em;color:#83eabb;font-weight:700;font-size:.8rem}.card{border:1px solid #315246!important;border-radius:16px;overflow:hidden;transition:transform .2s}.card:hover{transform:translateY(-3px)}.card.bg-dark,.list-group-item.bg-dark{background:#182934!important}.btn-warning{background:var(--academy-gold);border-color:var(--academy-gold);font-weight:600}.section-photo{height:185px;object-fit:cover}.review-photo{height:220px;object-fit:cover}.card:not(.bg-dark) .card-body{color:#1c2723}.language-card a{background:#1b2c34;border-radius:16px;border:1px solid #375847;height:100%}.form-control:focus{border-color:#65ddb0;box-shadow:0 0 0 .2rem #65ddb033}footer{border-top:1px solid #315246}@media(max-width:767px){.hero-panel{padding:2.5rem 1rem!important}.hero-panel h1{font-size:2.4rem}.section-photo,.review-photo{height:175px}}
+
+
+/* Student reviews: contrast and portrait framing on dark cards.
+   Override old .card:not(.bg-dark) .card-body text color. */
+.student-review {
+  background-color: #20282f !important;
+  border-color: #3d6355 !important;
+}
+.student-review .card-body {
+  background: #20282f !important;
+  color: #f2f7f5 !important;
+  padding: 1.4rem 1.5rem;
+}
+.student-review .card-text {
+  color: #eaf3ef !important;
+  line-height: 1.6;
+  font-size: 1.06rem;
+  opacity: 1;
+  margin: 0 0 1.25rem;
+}
+.student-review .card-subtitle {
+  color: #64e3ac !important;
+  font-weight: 700;
+  letter-spacing: .01em;
+}
+.student-review .review-photo {
+  width: 100%;
+  height: 260px;
+  object-fit: cover;
+  object-position: center 18%;
+}
+@media (max-width: 767px) {
+  .student-review .review-photo { height: 240px; }
+}
