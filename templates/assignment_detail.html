@@ -1,0 +1,19 @@
+{% extends 'base.html' %}{% block title %}{{ assignment.title }}{% endblock %}{% block content %}
+<a href="{{ url_for('assignments_list') }}" class="text-warning">Все задания</a>
+<h1 class="text-warning mt-3">{{ assignment.title }}</h1><p class="text-secondary">{{ assignment.language|upper }} · преподаватель {{ assignment.teacher.display_name }} · максимум {{ assignment.points }} баллов</p>
+<div class="card bg-dark text-light p-4 mb-4"><h2 class="h5">Условие</h2><div style="white-space:pre-wrap">{{ assignment.description }}</div></div>
+{% if not logged_in %}<p class="alert alert-info">Для отправки решения <a href="{{ url_for('login') }}">войдите как студент</a>.</p>
+{% elif submission and submission.status == 'graded' %}<div class="alert alert-success"><strong>Проверено!</strong> {{ submission.score }} / {{ assignment.points }} баллов.
+<p class="mb-0 mt-2">Комментарий преподавателя: {{ submission.feedback or '—' }}</p></div>
+{% else %}
+{% if submission %}<div class="alert alert-warning">{{ 'Преподаватель попросил доработать решение.' if submission.status == 'revision_requested' else 'Решение отправлено. Ожидается проверка.' }}
+{% if submission.feedback %}<p class="mb-0 mt-2">{{ submission.feedback }}</p>{% endif %}</div>{% endif %}
+<div class="card bg-dark text-light p-4"><h2 class="h5">Моё решение</h2><form method="post" enctype="multipart/form-data" action="{{ url_for('assignment_detail', assignment_id=assignment.id) }}">
+<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+<label class="form-label" for="answer">Код, описание или ответ</label><textarea id="answer" name="answer" class="form-control mb-3" rows="12" minlength="5" maxlength="12000" required>{{ submission.answer if submission else '' }}</textarea>
+{% if submission and submission.attachment_filename %}<p><a href="{{ url_for('homework_attachment', submission_id=submission.id) }}">Прикреплённый файл: {{ submission.attachment_filename }}</a></p>{% endif %}
+<label for="attachment" class="form-label">Прикрепить код или документ (необязательно, до 10 МБ)</label>
+<input type="file" name="attachment" id="attachment" class="form-control mb-3" accept=".py,.js,.cpp,.java,.html,.css,.txt,.md,.pdf,.docx,.png,.jpg,.jpeg">
+<button class="btn btn-success">{{ 'Отправить повторно' if submission else 'Отправить на проверку' }}</button></form></div>
+{% endif %}
+{% endblock %}

@@ -1,0 +1,29 @@
+{% extends 'base.html' %}
+{% block title %}Управление преподавателями{% endblock %}
+{% block content %}
+<div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-4">
+ <div><h1 class="text-warning h2">Преподаватели</h1><p class="text-secondary">Создание учётных записей и управление доступом</p></div>
+ <a href="{{ url_for('admin_dashboard') }}" class="btn btn-outline-warning">В админку</a>
+</div>
+<div class="card bg-dark text-light p-4 mb-4">
+ <h2 class="h5 text-success">Добавить преподавателя</h2>
+ <form action="{{ url_for('manage_teachers') }}" method="post" class="row g-3">
+ <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+ <div class="col-lg-3"><label class="form-label">Логин</label><input class="form-control" name="username" pattern="[A-Za-z0-9_]{3,30}" maxlength="30" required></div>
+ <div class="col-lg-4"><label class="form-label">Имя</label><input class="form-control" name="display_name" minlength="2" maxlength="120" required></div>
+ <div class="col-lg-5"><label class="form-label">Временный пароль (12+ символов)</label><input class="form-control" type="password" name="password" autocomplete="new-password" minlength="12" maxlength="128" required></div>
+ <div class="col-12"><button class="btn btn-success">Создать преподавателя</button></div>
+ </form>
+</div>
+<div class="table-responsive"><table class="table table-dark table-striped align-middle"><thead><tr><th>Логин</th><th>Имя</th><th>Статус</th><th>Доступ</th><th>Новый пароль</th></tr></thead><tbody>
+{% for t in teachers %}<tr><td>{{ t.username }}</td><td>{{ t.display_name }}</td>
+<td>{{ 'Активен' if t.is_active else 'Отключён' }}</td><td><form method="post" action="{{ url_for('update_teacher', teacher_id=t.id) }}">
+<input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="action" value="toggle">
+<button class="btn btn-sm {{ 'btn-outline-danger' if t.is_active else 'btn-outline-success' }}">{{ 'Отключить' if t.is_active else 'Включить' }}</button></form></td>
+<td><form method="post" action="{{ url_for('update_teacher', teacher_id=t.id) }}" class="d-flex gap-2">
+<input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="action" value="password">
+<input type="password" name="password" class="form-control form-control-sm" placeholder="Новый пароль" minlength="12" required>
+<button class="btn btn-outline-warning btn-sm">Сменить</button></form></td></tr>
+{% else %}<tr><td colspan="5">Преподаватели ещё не добавлены.</td></tr>{% endfor %}
+</tbody></table></div>
+{% endblock %}

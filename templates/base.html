@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="ru" data-bs-theme="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0b141a">
+  <meta name="description" content="Green Code Academy — курсы программирования, видеоуроки, практика и обратная связь с преподавателями.">
+  <title>{% block title %}Green Code Academy{% endblock %} · Green Code Academy</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" crossorigin>
+  <link href="{{ url_for('static', filename='vendor/bootstrap.min.css') }}" rel="stylesheet">
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='studio.css') }}">
+  {% block head_extra %}{% endblock %}
+</head>
+<body>
+<a class="skip-link" href="#main-content">Перейти к содержимому</a>
+<nav class="navbar navbar-expand-lg navbar-dark fixed-top site-navbar" aria-label="Главная навигация">
+  <div class="container">
+    <a class="navbar-brand" href="{{ url_for('index') }}" aria-label="Green Code Academy — главная">
+      <span class="brand-symbol" aria-hidden="true">&lt;/&gt;</span>
+      <span class="brand-text">Green Code <span style="color:var(--mint)">Academy</span><small>УЧИСЬ · СОЗДАВАЙ · РАСТИ</small></span>
+    </a>
+    <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#siteNavigation" aria-controls="siteNavigation" aria-expanded="false" aria-label="Открыть меню"><span class="navbar-toggler-icon"></span></button>
+    <div class="collapse navbar-collapse" id="siteNavigation">
+      <ul class="navbar-nav mx-auto my-2 my-lg-0">
+        <li class="nav-item"><a class="nav-link {{ 'active' if request.endpoint in ['programming_languages','materials','materials_by_language'] else '' }}" href="{{ url_for('programming_languages') }}">Курсы</a></li>
+        <li class="nav-item"><a class="nav-link {{ 'active' if request.endpoint == 'theory_list' else '' }}" href="{{ url_for('theory_list') }}">Теория</a></li>
+        <li class="nav-item"><a class="nav-link {{ 'active' if request.endpoint == 'practice_list' else '' }}" href="{{ url_for('practice_list') }}">Практика</a></li>
+        <li class="nav-item"><a class="nav-link {{ 'active' if request.endpoint in ['assignments_list','assignment_detail'] else '' }}" href="{{ url_for('assignments_list') }}">Домашние задания</a></li>
+        <li class="nav-item"><a class="nav-link {{ 'active' if request.endpoint in ['videos_list','video_detail'] else '' }}" href="{{ url_for('videos_list') }}">Видеоуроки</a></li>
+        {% if teacher_logged_in() %}<li class="nav-item"><a class="nav-link" href="{{ url_for('teacher_dashboard') }}">Кабинет преподавателя</a></li>{% endif %}
+        {% if is_admin() %}<li class="nav-item"><a class="nav-link" href="{{ url_for('admin_dashboard') }}">Админка</a></li>{% endif %}
+      </ul>
+      <div class="d-flex align-items-center gap-2 flex-wrap">
+        <a class="btn btn-outline-light btn-sm nav-search-compact" href="{{ url_for('search') }}">Поиск ⌕</a>
+        <form class="nav-search" role="search" method="get" action="{{ url_for('search') }}">
+          <label class="visually-hidden" for="topSearch">Найти учебные материалы</label>
+          <input id="topSearch" class="form-control" name="q" type="search" maxlength="100" placeholder="Поиск по сайту…">
+          <button type="submit" class="btn btn-success btn-sm" aria-label="Искать">Найти</button>
+        </form>
+        {% if student_logged_in() %}
+          <a class="btn btn-outline-light btn-sm" href="{{ url_for('profile') }}">Мой профиль</a>
+          <form method="post" action="{{ url_for('logout') }}" class="m-0"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn btn-outline-warning btn-sm" type="submit">Выйти</button></form>
+        {% elif not teacher_logged_in() and not is_admin() %}
+          <a class="btn btn-outline-light btn-sm" href="{{ url_for('login') }}">Войти</a>
+          <a class="btn btn-success btn-sm" href="{{ url_for('register') }}">Начать учиться</a>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+</nav>
+<main class="container site-main" id="main-content">
+  {% with messages = get_flashed_messages(with_categories=true) %}
+  {% if messages %}<div class="mb-4" role="status" aria-live="polite">{% for category, message in messages %}
+    <div class="alert alert-{{ 'danger' if category == 'error' else category }} alert-dismissible fade show" role="alert">{{ message }}<button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Закрыть"></button></div>
+  {% endfor %}</div>{% endif %}{% endwith %}
+  {% block content %}{% endblock %}
+</main>
+<footer class="site-footer">
+  <div class="container">
+    <div class="footer-grid">
+      <div><div class="footer-title mb-2"><span style="color:var(--mint)">&lt;/&gt;</span> Green Code Academy</div><p style="max-width:360px">Практический путь в IT: понятная теория, реальные упражнения и поддержка преподавателей.</p></div>
+      <div><h3 class="h6 text-light mb-3">Обучение</h3><div class="footer-links"><a href="{{ url_for('programming_languages') }}">Направления</a><a href="{{ url_for('materials') }}">Библиотека</a><a href="{{ url_for('assignments_list') }}">Домашние задания</a><a href="{{ url_for('videos_list') }}">Видеоуроки</a></div></div>
+      <div><h3 class="h6 text-light mb-3">Помощь и доступ</h3><div class="footer-links"><a href="{{ url_for('contact') }}">Обратная связь</a><a href="{{ url_for('teacher_login') }}">Вход преподавателя</a><a href="{{ url_for('admin_login') }}">Вход администратора</a><a href="{{ url_for('forgot_password') }}">Восстановить пароль</a></div></div>
+    </div>
+    <div class="footer-legal">© 2026 Green Code Academy. Учебный портал · Сделано с любовью к программированию.</div>
+  </div>
+</footer>
+<script src="{{ url_for('static', filename='vendor/bootstrap.bundle.min.js') }}" defer></script>
+{% block scripts %}{% endblock %}
+</body>
+</html>

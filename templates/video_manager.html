@@ -1,0 +1,24 @@
+{% extends 'base.html' %}{% block title %}Видеотека: управление{% endblock %}{% block content %}
+<div class="d-flex justify-content-between align-items-center flex-wrap gap-3 mb-4"><h1 class="text-warning">Управление видео</h1><a class="btn btn-outline-warning" href="{{ url_for('admin_dashboard') }}">Вернуться в админку</a></div>
+<div class="card bg-dark text-light p-4 mb-4"><h2 class="h5 text-warning">Добавить видеоурок</h2>
+<form action="{{ url_for('admin_video_upload') }}" method="post" enctype="multipart/form-data" class="row g-3">
+<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+<div class="col-md-7"><label class="form-label">Название</label><input name="title" class="form-control" maxlength="200" required></div>
+<div class="col-md-5"><label class="form-label">Направление</label><input name="language" class="form-control" maxlength="50" value="python" required></div>
+<div class="col-12"><label class="form-label">Описание</label><textarea name="description" class="form-control" maxlength="4000" rows="2"></textarea></div>
+<div class="col-md-9"><label class="form-label">MP4 / WebM (до 128 МБ)</label><input type="file" name="video" class="form-control" accept=".mp4,.webm,video/mp4,video/webm" required></div>
+<div class="col-md-3 d-flex align-items-end"><button class="btn btn-success w-100">Загрузить</button></div>
+</form></div>
+<div class="table-responsive"><table class="table table-dark table-striped align-middle"><thead><tr><th>Название</th><th>Направление</th><th>Статус</th><th>Размер</th><th>Действия</th></tr></thead><tbody>
+{% for v in videos %}<tr><td>{{ v.title }}</td><td>{{ v.language }}</td><td>{{ 'Опубликовано' if v.published else 'Скрыто' }}</td><td>{{ (v.size_bytes / 1048576)|round(1) }} МБ</td><td><div class="d-flex gap-2 flex-wrap"><a class="btn btn-sm btn-outline-light" href="{{ url_for('video_detail', video_id=v.id) }}">Смотреть</a>
+<form method="post" action="{{ url_for('video_toggle', video_id=v.id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn btn-outline-warning btn-sm">{{ 'Скрыть' if v.published else 'Показать' }}</button></form>
+<form method="post" action="{{ url_for('video_delete', video_id=v.id) }}" onsubmit="return confirm('Точно удалить видео?')"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn btn-outline-danger btn-sm">Удалить</button></form></div>
+<details class="mt-2"><summary class="small text-warning">Изменить название и описание</summary>
+<form method="post" action="{{ url_for('video_edit', video_id=v.id) }}" class="mt-2">
+<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+<input name="title" value="{{ v.title }}" class="form-control mb-2" maxlength="200" required>
+<input name="language" value="{{ v.language }}" class="form-control mb-2" maxlength="50" required>
+<textarea name="description" class="form-control mb-2" maxlength="4000">{{ v.description or '' }}</textarea>
+<button class="btn btn-success btn-sm">Сохранить</button></form></details></td></tr>
+{% else %}<tr><td colspan="5">Видео ещё не загружено.</td></tr>{% endfor %}</tbody></table></div>
+{% endblock %}

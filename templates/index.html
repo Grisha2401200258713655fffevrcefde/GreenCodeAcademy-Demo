@@ -1,0 +1,53 @@
+{% extends 'base.html' %}
+{% block title %}Учись программировать на практике{% endblock %}
+{% block content %}
+<section class="hero-studio" aria-labelledby="heroTitle">
+  <div>
+    <span class="studio-eyebrow">Твоя точка входа в IT</span>
+    <h1 class="hero-title" id="heroTitle">Кодить может <span class="gradient-word">каждый.</span><br>Начни здесь.</h1>
+    <p class="hero-copy">Изучай языки программирования, закрепляй навыки на задачах и создавай проекты. От первого «Привет, мир!» до уверенного кода — шаг за шагом.</p>
+    <div class="hero-actions"><a class="btn btn-success btn-lg" href="{{ url_for('programming_languages') }}">Выбрать направление <span aria-hidden="true">↗</span></a><a class="btn btn-outline-light btn-lg" href="{{ url_for('videos_list') }}">Смотреть видео <span aria-hidden="true">▷</span></a></div>
+    <div class="hero-notes"><span><span class="hero-note-dot">●</span> Теория и практика</span><span><span class="hero-note-dot">●</span> Проверка домашних работ</span><span><span class="hero-note-dot">●</span> Свой темп</span></div>
+  </div>
+  <div class="terminal-window" role="img" aria-label="Пример программы на Python: приветствие и первые шаги в IT">
+    <div class="terminal-top"><span class="terminal-dot"></span><span class="terminal-dot"></span><span class="terminal-dot"></span><span class="terminal-title">first_project.py</span></div>
+    <div class="terminal-code"><span class="term-comment"># Твой первый шаг к новым навыкам</span>
+<span class="term-key">def</span> <span class="term-blue">hello_future</span>():
+    skills <span class="term-symbol">=</span> [<span class="term-text">"Python"</span>, <span class="term-text">"JavaScript"</span>]
+    passion <span class="term-symbol">=</span> <span class="term-text">True</span>
+
+    <span class="term-key">for</span> skill <span class="term-key">in</span> skills:
+        <span class="term-blue">print</span>(<span class="term-text">f"Изучаю {skill} 🚀"</span>)
+
+<span class="term-blue">hello_future</span>()
+<div class="terminal-result">✓ Программа выполнена успешно<br>→ Следующий шаг: твой первый проект</div></div>
+  </div>
+</section>
+<section aria-label="Возможности платформы">
+  <div class="metric-row"><div class="metric-item"><div class="metric-value">{{ materials_count }}</div><div class="metric-label">Учебных материалов</div></div><div class="metric-item"><div class="metric-value">{{ directions_count }}</div><div class="metric-label">Направлений</div></div><div class="metric-item"><div class="metric-value">{{ video_count }}</div><div class="metric-label">Видеоуроков</div></div><div class="metric-item"><div class="metric-value">{{ homework_count }}</div><div class="metric-label">Домашних заданий</div></div></div>
+</section>
+<section aria-labelledby="learnTitle">
+  <div class="section-head"><div><span class="studio-eyebrow">Обучение без хаоса</span><h2 id="learnTitle">Все, чтобы начать и вырасти</h2><p>Учебная среда, где знания превращаются в навыки.</p></div><a href="{{ url_for('materials') }}">Библиотека материалов ↗</a></div>
+  <div class="feature-grid">
+    <div class="feature-card"><div class="feature-mark">01</div><h3>Разбирайся в теории</h3><p>Объяснения, примеры кода и документы по ключевым темам. Сначала понимание, затем практика.</p></div>
+    <div class="feature-card"><div class="feature-mark">02</div><h3>Решай реальные задачи</h3><p>Упражнения и домашние задания. Отправляй решения преподавателю и получай обратную связь.</p></div>
+    <div class="feature-card"><div class="feature-mark">03</div><h3>Смотри и повторяй</h3><p>Видеоуроки с возможностью остановить, перемотать и повторить действия самостоятельно.</p></div>
+  </div>
+</section>
+<section aria-labelledby="pathsTitle">
+  <div class="section-head"><div><span class="studio-eyebrow">Выбери свой путь</span><h2 id="pathsTitle">Популярные направления</h2><p>Программирование начинается с одного маленького шага.</p></div><a href="{{ url_for('programming_languages') }}">Все направления ↗</a></div>
+  <div class="course-grid">
+    {% set meta = {'python':('Py','Автоматизация, аналитика и серверная разработка'), 'javascript':('JS','Интерактивные веб-приложения'), 'js':('JS','Интерактивные веб-приложения'), 'css':('CSS','Стили и визуальный веб-дизайн'), 'cpp':('C++','Быстрые программы и системные задачи'), 'java':('Java','Надёжные приложения и сервисы'), 'html':('HTML','Основы структуры веб-страниц'), 'rust':('Rs','Безопасное системное программирование'), 'go':('Go','Практичные сетевые сервисы')} %}
+    {% for lang, count in featured_languages %}
+    {% set details = meta.get(lang|lower, (lang[:3]|upper, 'Изучай направление и закрепляй практикой')) %}
+    <a class="course-card" href="{{ url_for('materials_by_language', language=lang) }}"><div class="course-card-top"><span class="course-icon">{{ details[0] }}</span><span class="course-category">НАПРАВЛЕНИЕ</span></div><h3>{{ lang|upper if lang|lower in ['css','html','js','cpp'] else lang|capitalize }}</h3><p>{{ details[1] }}</p><div class="course-footer"><span>{{ count }} материалов</span><span class="course-cta">Открыть ↗</span></div></a>
+    {% else %}
+    <a class="course-card" href="{{ url_for('programming_languages') }}"><div class="course-card-top"><span class="course-icon">Py</span></div><h3>Начни с Python</h3><p>Изучай синтаксис, переменные и первые программы.</p><div class="course-footer"><strong>Открыть каталог</strong><span>↗</span></div></a>
+    <a class="course-card" href="{{ url_for('assignments_list') }}"><div class="course-card-top"><span class="course-icon">{ }</span></div><h3>Практика</h3><p>Попробуй решить задания и отправить результат преподавателю.</p><div class="course-footer"><strong>Перейти к заданиям</strong><span>↗</span></div></a>
+    <a class="course-card" href="{{ url_for('videos_list') }}"><div class="course-card-top"><span class="course-icon">▷</span></div><h3>Видеоуроки</h3><p>Смотри и повторяй на собственном компьютере.</p><div class="course-footer"><strong>Смотреть уроки</strong><span>↗</span></div></a>
+    {% endfor %}
+  </div>
+</section>
+{% if latest_materials %}<section aria-labelledby="freshTitle"><div class="section-head"><div><span class="studio-eyebrow">Свежие публикации</span><h2 id="freshTitle">Что изучить сегодня</h2></div><a href="{{ url_for('materials') }}">Все материалы ↗</a></div><div class="row g-3">{% for m in latest_materials %}<div class="col-lg-4 col-md-6"><a class="course-card h-100" href="{{ url_for('material_detail', material_id=m.id) }}"><div class="course-card-top"><span class="badge bg-secondary">{{ m.language|upper }}</span><span class="course-category">{{ 'ПРАКТИКА' if m.type == 'practice' else 'ТЕОРИЯ' }}</span></div><h3>{{ m.title }}</h3><p>{{ m.file_name or 'Учебный материал' }}</p><div class="course-footer"><span>Перейти к уроку</span><span class="course-cta">↗</span></div></a></div>{% endfor %}</div></section>{% endif %}
+<section class="journey-band"><div><h2>Первый шаг уже сегодня.</h2><p>Открой урок, напиши несколько строк кода — и двигайся дальше.</p></div><a class="btn btn-warning btn-lg" href="{{ url_for('register') if not student_logged_in() else url_for('profile') }}">{{ 'Зарегистрироваться' if not student_logged_in() else 'Мой прогресс' }} ↗</a></section>
+{% endblock %}

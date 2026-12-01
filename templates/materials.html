@@ -1,0 +1,38 @@
+{% extends 'base.html' %}
+{% block title %}{% if request.endpoint == 'theory_list' %}Теория{% elif request.endpoint == 'practice_list' %}Практика{% elif language %}{{ language|upper }} — материалы{% else %}Библиотека материалов{% endif %}{% endblock %}
+{% block content %}
+<header class="studio-page-heading"><span class="studio-eyebrow">Библиотека знаний</span>
+<h1 class="mt-3 mb-2">{% if request.endpoint == 'theory_list' %}Теоретические материалы{% elif request.endpoint == 'practice_list' %}Практические задания{% elif language %}Материалы: <span class="text-success">{{ language|upper }}</span>{% else %}Все учебные материалы{% endif %}</h1>
+<p class="page-intro">Изучай полезные темы, выбирай подходящие документы и возвращайся к заданиям в удобное время.</p>
+</header>
+<form method="get" class="studio-filter" role="search" aria-label="Поиск и фильтрация материалов">
+  <div class="row g-3 align-items-end">
+    <div class="col-lg-5"><label class="form-label" for="materialsSearch">Найти по названию</label><input id="materialsSearch" class="form-control" type="search" name="search" maxlength="100" placeholder="Например, циклы в Python" value="{{ search|default('', true) }}"></div>
+    <div class="col-lg-3"><label class="form-label" for="materialsSort">Сортировка</label><select id="materialsSort" name="sort" class="form-select"><option value="date" {{ 'selected' if sort != 'title' else '' }}>Сначала новые</option><option value="title" {{ 'selected' if sort == 'title' else '' }}>По названию</option></select></div>
+    {% if request.endpoint in ['materials','materials_by_language'] %}
+    <div class="col-lg-2"><label class="form-label" for="materialsFilter">Формат</label><select id="materialsFilter" name="filter" class="form-select"><option value="">Все</option><option value="theory" {{ 'selected' if filter_type == 'theory' else '' }}>Теория</option><option value="practice" {{ 'selected' if filter_type == 'practice' else '' }}>Практика</option></select></div>
+    {% endif %}
+    <div class="col-lg-2"><button class="btn btn-success w-100" type="submit">Применить ↗</button></div>
+  </div>
+</form>
+<div class="d-flex justify-content-between align-items-center gap-2 flex-wrap mb-3"><h2 class="h5 m-0">Найдено: <span class="text-success">{{ pagination.total if pagination else materials|length }}</span></h2><a class="small" href="{{ url_for('programming_languages') }}">Направления обучения ↗</a></div>
+<div class="row g-3">
+{% for m in materials %}
+<div class="col-lg-6"><article class="card h-100 p-4">
+  <div class="d-flex align-items-center justify-content-between mb-3 gap-3"><span class="badge bg-secondary text-uppercase">{{ m.language }}</span><span class="text-secondary small">{{ 'Практическое задание' if m.type == 'practice' else 'Теоретический урок' }}</span></div>
+  <h3 class="h5"><a class="text-decoration-none text-light" href="{{ url_for('material_detail', material_id=m.id) }}">{{ m.title }}</a></h3>
+  <p class="text-secondary small mt-2 mb-4">{{ m.file_name or 'Учебный материал' }}</p>
+  <div class="d-flex justify-content-between align-items-center gap-2 flex-wrap mt-auto"><span class="small text-secondary">{{ m.created_at.strftime('%d.%m.%Y') if m.created_at else '' }}</span><a class="btn btn-outline-success btn-sm" href="{{ url_for('material_detail', material_id=m.id) }}">Открыть урок ↗</a></div>
+</article></div>
+{% else %}<div class="col-12"><div class="studio-empty"><h3 class="h5">Материалы не найдены</h3><p class="m-0">Попробуй изменить запрос или сбросить фильтр.</p><a class="btn btn-outline-success mt-3" href="{{ url_for('materials') }}">Показать всё</a></div></div>{% endfor %}
+</div>
+{% if pagination and pagination.pages > 1 %}
+<nav class="mt-4" aria-label="Страницы каталога"><ul class="pagination justify-content-center flex-wrap">
+{% if pagination.has_prev %}<li class="page-item"><a class="page-link" href="{{ url_for(request.endpoint, page=pagination.prev_num, sort=sort, filter=filter_type|default(''), search=search, language=language if request.endpoint == 'materials_by_language' else None) }}">← Назад</a></li>{% endif %}
+{% for p in pagination.iter_pages(left_edge=1, right_edge=1, left_current=2, right_current=2) %}
+{% if p %}<li class="page-item {{ 'active' if p == pagination.page else '' }}"><a class="page-link" href="{{ url_for(request.endpoint, page=p, sort=sort, filter=filter_type|default(''), search=search, language=language if request.endpoint == 'materials_by_language' else None) }}" aria-label="Страница {{ p }}" {{ 'aria-current=page' if p == pagination.page else '' }}>{{ p }}</a></li>{% else %}<li class="page-item disabled"><span class="page-link">…</span></li>{% endif %}
+{% endfor %}
+{% if pagination.has_next %}<li class="page-item"><a class="page-link" href="{{ url_for(request.endpoint, page=pagination.next_num, sort=sort, filter=filter_type|default(''), search=search, language=language if request.endpoint == 'materials_by_language' else None) }}">Дальше →</a></li>{% endif %}
+</ul></nav>
+{% endif %}
+{% endblock %}

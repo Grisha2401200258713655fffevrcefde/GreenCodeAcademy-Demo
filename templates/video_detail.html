@@ -1,0 +1,7 @@
+{% extends 'base.html' %}{% block title %}{{ video.title }}{% endblock %}{% block content %}
+<a href="{{ url_for('videos_list') }}" class="text-warning">Все видеоролики</a>
+<h1 class="text-warning mt-3">{{ video.title }}</h1><p class="text-secondary">{{ video.language|upper }}</p>
+<div class="ratio ratio-16x9 bg-black rounded overflow-hidden mb-4"><video controls preload="metadata" playsinline>
+<source src="{{ url_for('video_stream', video_id=video.id) }}" type="{{ video.mime_type }}">Браузер не поддерживает это видео.</video></div>
+<p class="lead" style="white-space:pre-wrap">{{ video.description or 'Описание пока не добавлено.' }}</p>
+{% endblock %}

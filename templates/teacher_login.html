@@ -1,0 +1,17 @@
+{% extends 'base.html' %}
+{% block title %}Вход преподавателя{% endblock %}
+{% block content %}
+<div class="row justify-content-center py-5"><div class="col-md-6 col-lg-5">
+  <div class="card bg-dark text-light shadow-lg rounded-4"><div class="card-body p-4">
+  <h1 class="h3 text-warning mb-3">Кабинет преподавателя</h1>
+  <p class="text-secondary">Войдите по логину и паролю, которые создал администратор.</p>
+  <form action="{{ url_for('teacher_login') }}" method="post">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <label class="form-label" for="teacher-user">Логин преподавателя</label>
+    <input id="teacher-user" name="username" type="text" class="form-control mb-3" maxlength="50" autocomplete="username" required>
+    <label class="form-label" for="teacher-password">Пароль</label>
+    <input id="teacher-password" name="password" type="password" class="form-control mb-3" autocomplete="current-password" required>
+    <button class="btn btn-success w-100">Войти в кабинет</button>
+  </form></div></div>
+</div></div>
+{% endblock %}
