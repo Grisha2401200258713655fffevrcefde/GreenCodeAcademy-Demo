@@ -1,0 +1,59 @@
+name: Import sanitized studio media
+on:
+  push:
+    paths:
+      - "_upload_media/READY"
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: studio-import
+  cancel-in-progress: false
+jobs:
+  import:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: true
+      - name: Reassemble verified sanitized archive and extract media
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          import hashlib, zipfile, shutil
+          root=Path('_upload_media')
+          parts=sorted(root.glob('chunk_*.bin'))
+          assert len(parts)==59, f'Expected 59 archive parts, got {len(parts)}'
+          target=Path('/tmp/academy-public-media.zip')
+          with target.open('wb') as dest:
+              for item in parts:
+                  with item.open('rb') as src: shutil.copyfileobj(src,dest)
+          expected='0ddf7685d9b76d0e858465789daaf9ce8d26ac75c5f7dcfa2ea7c6db1a44bdfc'
+          digest=hashlib.sha256(target.read_bytes()).hexdigest()
+          assert digest==expected, 'Archive checksum mismatch'
+          count=0
+          with zipfile.ZipFile(target) as z:
+              for info in z.infolist():
+                  if info.is_dir(): continue
+                  parts=Path(info.filename).parts
+                  assert parts[0]=='GreenCodeAcademy_Studio_PUBLIC_UPLOAD'
+                  rel=Path(*parts[1:])
+                  if rel.is_absolute() or '..' in rel.parts: raise ValueError('Unsafe archive path')
+                  allowed=(str(rel).startswith('material to site/') or str(rel).startswith('icons/') or str(rel).startswith('static/images/') or rel.name in ('preview_desktop.png','preview_mobile.png'))
+                  if allowed and rel.suffix.lower() in ('.docx','.png','.jpg','.jpeg','.webp','.mp4'):
+                      dest=Path.cwd()/rel
+                      dest.parent.mkdir(parents=True,exist_ok=True)
+                      with z.open(info) as src, dest.open('wb') as out:
+                          shutil.copyfileobj(src,out)
+                      count+=1
+          assert count>=235, f'Missing media: {count}'
+          print('Imported',count,'sanitized media files; checksum confirmed')
+          PY
+      - name: Commit imported assets and delete temporary archive fragments
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          rm -rf _upload_media
+          git add -A
+          git commit -m "Import sanitized Studio DOCX, video and images" || exit 0
+          git push
