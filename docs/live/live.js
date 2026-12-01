@@ -1,10 +1,10 @@
 (function application(key) {
  "use strict";
- const root=document.getElementById("root"), notice=document.getElementById("notice"), logout=document.getElementById("logout");
- if(!window.supabase?.createClient){root.textContent="Не удалось загрузить библиотеку авторизации. Проверьте интернет и обновите страницу.";return;}
+ const root=document.getElementById("root"), notice=document.getElementById("notice"), logout=document.getElementById("logout"),home=document.getElementById("demo-home"),authLink=document.getElementById("auth-link");
+ if(!window.supabase?.createClient){root.hidden=false;root.textContent="Не удалось загрузить библиотеку авторизации. Проверьте интернет и обновите страницу.";return;}
  const db=window.supabase.createClient("https://yjszvesembgvujvihrwg.supabase.co",key,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true,storage:window.sessionStorage,storageKey:"gca-live-auth-v1"}});
  const redirect=new URL("./",location.href);redirect.search="";redirect.hash="";
- let user=null,profile=null,tab="home",generation=0,busy=false,recovery=false,searchTerm="";
+ let user=null,profile=null,tab="home",generation=0,busy=false,recovery=false,searchTerm="",routeArg="",ready=false;
  const E=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
  function message(v="",error=false){notice.textContent=v;notice.hidden=!v;notice.className="alert "+(error?"alert-danger":"alert-success");}
  const fail=e=>message(e?.message||"Операция не выполнена.",true);
@@ -13,8 +13,30 @@
  const all=t=>ok(q(t));
  const roles={student:"Студент",teacher:"Преподаватель",admin:"Администратор"};
  const tabs={student:[["overview","Обзор"],["courses","Курсы"],["tasks","Задания и оценки"],["schedule","Расписание"],["profile","Профиль"]],teacher:[["overview","Обзор"],["groups","Мои группы"],["tasks","Задания"],["review","Проверка работ"],["schedule","Расписание"],["profile","Профиль"]],admin:[["overview","Обзор"],["users","Пользователи"],["groups","Группы"],["courses","Курсы и уроки"],["tasks","Задания"],["review","Проверка работ"],["schedule","Расписание"],["profile","Профиль"]]};
- const learningTabs=[["home","Главная"],["theory","Теория"],["practice","Практика"],["materials","Библиотека"],["search","Поиск"]];
+ const learningTabs=[["home","Главная"],["theory","Теория"],["practice","Практика"],["materials","Библиотека"],["videos","Видеоуроки"],["search","Поиск"],["contact","Обратная связь"]];
  for(const t of Object.values(tabs)){t.unshift(["home","Главная"]);const where=t.findIndex(([id])=>id==="courses");if(where<0)t.splice(2,0,["courses","Курсы"]);t.splice(t.findIndex(([id])=>id==="courses")+1,0,...learningTabs.slice(1));}
+ tabs.student.push(["grades","Оценки"]);tabs.admin.push(["audit","Журнал событий"],["feedback","Обращения"]);
+ function publicPage(title,body){showPage();root.innerHTML='<div class="demo-content"><div class="demo-nav"><a class="btn btn-outline-light btn-sm" href="#home">← Главная</a> <a class="btn btn-outline-light btn-sm" href="#profile">Личный кабинет</a></div><h1>'+title+'</h1><p class="text-secondary">Рабочая версия · данные PostgreSQL</p>'+body+'</div>';}
+ function route(){let parts=(location.hash.slice(1)||"home").split("/"),r=parts.shift();try{routeArg=decodeURIComponent(parts.join("/"));}catch{routeArg="";}return r;}
+ function navigate(t){let h="#"+t;if(location.hash===h)handleRoute().catch(fail);else location.hash=h;}
+ function navAuth(){logout.hidden=!user;authLink.textContent=user?"Мой кабинет":"Начать учиться";authLink.href=user?"#profile":"#register";}
+ async function handleRoute(){if(!ready)return;const r=route();navAuth();message();if(recovery){auth("new-password");return;}if(r==="main-content")return;
+ if(r==="home"){++generation;home.hidden=false;root.hidden=true;if(user){try{const [c,l,v,a]=await Promise.all([all("courses"),all("lessons"),all("video_lessons"),all("assignments")]);document.getElementById("live-metrics").innerHTML=[["Учебных материалов",l.length],["Направлений",c.length],["Видеоуроков",v.length],["Домашних заданий",a.length]].map(([n,x])=>'<div class="metric-item"><div class="metric-value">'+E(x)+'</div><div class="metric-label">'+n+'</div></div>').join("");}catch(e){fail(e);}}else document.getElementById("live-metrics").textContent="";return;}
+ if(["login","register","reset"].includes(r)){++generation;if(user&&r!=="reset"){navigate("profile");return;}auth(r);return;}
+ if(!user){++generation;auth("login");message("Войдите или зарегистрируйтесь, чтобы открыть этот раздел.");return;}
+ if(["profile","teacher","admin"].includes(r)){const expected={profile:"student",teacher:"teacher",admin:"admin"}[r];if(r!=="profile"&&profile?.role!==expected){++generation;publicPage("Доступ ограничен",'<p>Этот кабинет доступен только пользователям с соответствующей ролью.</p><a href="#profile" class="btn btn-success">Мой кабинет</a>');return;}const aliases={students:"groups",settings:"profile",content:"courses"};tab=aliases[routeArg]||routeArg||"overview";await render();return;}
+ if(r==="assignments"){tab="tasks";await render();return;}
+ if(r==="course"){const n=++generation,c=await all("courses");if(n!==generation)return;const alias={JS:"JavaScript",CPP:"C++"};const found=c.find(x=>x.title.toLowerCase()===(alias[routeArg]||routeArg).toLowerCase());selectedCourse=found?String(found.id):null;tab="courses";await render(true);return;}
+ if(r==="lesson"){tab="lesson";await render(true);return;}
+ if(["courses","theory","practice","materials","search","videos","contact"].includes(r)){selectedCourse=null;tab=r;if(r==="search")searchTerm=routeArg;await render(true);return;}
+ if(r==="cabinet"){tab=routeArg||"overview";await render();return;}publicPage("Страница не найдена",'<a href="#home">На главную</a>');
+ }
+ async function lessonView(){const id=Number(routeArg);if(!Number.isSafeInteger(id)||id<1)return empty;const [l,p]=await Promise.all([ok(q("lessons").eq("id",id).maybeSingle()),ok(q("learning_progress").eq("user_id",user.id).eq("lesson_id",String(id)))]);return l?panel(E(l.title),'<p>'+E(l.body)+'</p><pre><code>'+E(l.code_example)+'</code></pre>'+button("progress",p.length?"Отменить отметку":"Отметить выполненным",id)+' <a class="btn btn-outline-light" href="#materials">К материалам</a>'):empty;}
+ async function videosView(){const [v,c]=await Promise.all([all("video_lessons"),all("courses")]);let h=v.map(x=>entry(E(x.title),'<p>'+E(x.description)+'</p><a class="btn btn-success" target="_blank" rel="noopener noreferrer" href="'+E(x.url)+'">Смотреть видео ↗</a>')).join("")||'<p>Видеоматериалы пока не добавлены. Доступны текстовые уроки.</p><a href="#materials">Открыть материалы</a>';if(profile.role==="admin")h+=panel("Добавить видео",form("video",choose("course_id","Курс",opts(c,"title"))+field("title","Название","text","","required maxlength=150")+field("url","HTTPS-ссылка","url","","required maxlength=1000")+area("description","Описание","","maxlength=2000")));return h;}
+ async function contactView(){return panel("Написать администрации",form("contact",area("message","Сообщение","","required maxlength=4000"),"Отправить"));}
+ async function feedbackView(){const f=await all("feedback_messages");return panel("Обращения",f.map(x=>entry(E(new Date(x.created_at).toLocaleString("ru-RU")), '<p>'+E(x.message)+'</p>'+tag(x.status==="new"?"Новое":"Прочитано")+(x.status==="new"?form("feedback-read",hid("id",x.id),"Отметить прочитанным"):""))).join("")||empty);}
+ async function auditView(){const a=await ok(q("audit_log").order("created_at",{ascending:false}).limit(100));return panel("Журнал действий",table(["Дата","Действие","Объект"],a.map(x=>[E(new Date(x.created_at).toLocaleString("ru-RU")),E(({INSERT:"Создание",UPDATE:"Изменение",DELETE:"Удаление"})[x.action]||x.action),E(x.object_table)])));}
+ async function gradesView(){const [s,a]=await Promise.all([all("submissions"),all("assignments")]);return panel("Журнал оценок",table(["Задание","Оценка","Комментарий"],s.filter(x=>x.grade!=null).map(x=>[E(name(a,x.assignment_id,"title")),E(x.grade+"/5"),E(x.feedback||"—")])));}
  const field=(n,l,type="text",value="",extra="required")=>`<label class="form-label">${l}<input class="form-control" name="${n}" type="${type}" value="${E(value)}" ${extra}></label>`;
  const area=(n,l,value="",extra="required maxlength=10000")=>`<label class="form-label">${l}<textarea class="form-control" name="${n}" rows="4" ${extra}>${E(value)}</textarea></label>`;
  const choose=(n,l,opts,current="",required=true)=>`<label class="form-label">${l}<select class="form-select" name="${n}" ${required?"required":""}>${opts.map(([id,label])=>`<option value="${E(id)}" ${String(current)===String(id)?"selected":""}>${E(label)}</option>`).join("")}</select></label>`;
@@ -30,8 +52,9 @@
  const table=(headers,rows)=>rows.length?`<div class="table-responsive"><table class="table lms-table"><thead><tr>${headers.map(x=>`<th scope="col">${x}</th>`).join("")}</tr></thead><tbody>${rows.map(r=>`<tr>${r.map(c=>`<td>${c}</td>`).join("")}</tr>`).join("")}</tbody></table></div>`:empty;
  const opts=(r,n="name")=>r.map(x=>[x.id,x[n]]);
  const name=(r,id,n="name")=>r.find(x=>String(x.id)===String(id))?.[n]||"—";
- function auth(mode="login"){
-  logout.hidden=true;let h="",title="";
+ function showPage(){home.hidden=true;root.hidden=false;}
+ function auth(mode="login"){showPage();
+  logout.hidden=!user;let h="",title="";
   const email=field("email","Email","email","","required autocomplete=email");
   const pass=field("password","Пароль (от 12 символов)","password","","required minlength=12 maxlength=128 autocomplete=new-password");
   if(mode==="register"){title="Регистрация";h=form("register",field("name","Имя","text","","required maxlength=100 autocomplete=name")+email+pass,"Зарегистрироваться")+"<p>После регистрации подтвердите адрес по письму. Роль студента назначается автоматически.</p>";}
@@ -40,9 +63,9 @@
   else{title="Вход";h=form("login",email+field("password","Пароль","password","","required autocomplete=current-password"),"Войти");}
   root.innerHTML=`<section class="auth-card"><span class="studio-eyebrow">GREEN CODE ACADEMY · LIVE</span><h1>${title}</h1><p>Настоящие аккаунты и общая база PostgreSQL.</p>${h}<div class="live-actions">${button("auth-login","Вход")}${button("auth-register","Регистрация")}${button("auth-reset","Забыли пароль?")}<a class="btn btn-outline-light btn-sm" href="../">Открыть демо</a></div></section>`;
  }
- function shell(body){
+ function shell(body){showPage();
   logout.hidden=false;
-  root.innerHTML=`<div class="lms-shell"><aside class="lms-side"><div class="lms-person"><span class="lms-avatar">${E((profile.display_name||"У").slice(0,2).toUpperCase())}</span><strong>${E(profile.display_name||"Пользователь")}</strong><small>${roles[profile.role]}</small></div><nav aria-label="Кабинет">${tabs[profile.role].map(([t,n])=>`<button type="button" data-tab="${t}" ${tab===t?'aria-current="page"':""}>${n}</button>`).join("")}</nav></aside><div class="lms-main"><header class="lms-header"><div><span class="studio-eyebrow">GREEN CODE ACADEMY · LIVE</span><h1>Кабинет: ${roles[profile.role]}</h1><p>${E(user.email)} · общая база данных</p></div>${tag("LIVE")}</header>${body}</div></div>`;
+  root.innerHTML=`<div class="lms-shell"><aside class="lms-side"><a href="#home" class="lms-back">← На главную</a><div class="lms-person"><span class="lms-avatar">${E((profile.display_name||"У").slice(0,2).toUpperCase())}</span><strong>${E(profile.display_name||"Пользователь")}</strong><small>${roles[profile.role]}</small></div><nav aria-label="Кабинет">${tabs[profile.role].map(([t,n])=>`<button type="button" data-tab="${t}" ${tab===t?'aria-current="page"':""}>${n}</button>`).join("")}</nav></aside><div class="lms-main"><header class="lms-header"><div><span class="studio-eyebrow">GREEN CODE ACADEMY · LIVE</span><h1>Кабинет: ${roles[profile.role]}</h1><p>${E(user.email)} · общая база данных</p></div>${tag("LIVE")}</header>${body}</div></div>`;
  }
  async function homeView(){
   const [c,l]=await Promise.all([all("courses"),all("lessons")]);
@@ -65,12 +88,12 @@
   const [c,l,p]=await Promise.all([all("courses"),all("lessons"),all("learning_progress")]);const done=new Set(p.map(x=>x.lesson_id));
   let out=c.filter(x=>selectedCourse===null||String(x.id)===selectedCourse).map(x=>{
     const lessons=l.filter(y=>y.course_id===x.id);
-    return panel(E(x.title),`<p>${E(x.description)}</p>`+(lessons.length?lessons.map(y=>entry(E(y.title),`<p>${E(y.kind==="practice"?"Практика":"Теория")}</p><p>${E(y.body)}</p>${button("progress",done.has(String(y.id))?"Отменить отметку":"Отметить выполненным",y.id)} ${done.has(String(y.id))?tag("Выполнено"):""}`)).join(""):empty));
+    return panel(E(x.title),`<p>${E(x.description)}</p>`+(lessons.length?lessons.map(y=>entry(E(y.title),`<p>${E(y.kind==="practice"?"Практика":"Теория")}</p><p>${E(y.body)}</p><a class="btn btn-outline-light btn-sm" href="#lesson/${E(y.id)}">Открыть урок</a> ${button("progress",done.has(String(y.id))?"Отменить отметку":"Отметить выполненным",y.id)} ${done.has(String(y.id))?tag("Выполнено"):""}`)).join(""):empty));
   }).join("")||panel("Курсы",empty);
   if(selectedCourse!==null)out=panel("Навигация",button("all-courses","Все курсы"))+out;
   if(profile.role==="admin"){
    out+=panel("Добавить курс",form("course",field("title","Название","text","","required maxlength=100")+area("description","Описание","","maxlength=5000")));
-   if(c.length)out+=panel("Добавить урок",form("lesson",choose("course_id","Курс",opts(c,"title"))+field("title","Название","text","","required maxlength=150")+choose("kind","Тип",[["theory","Теория"],["practice","Практика"]])+area("body","Содержание","","required maxlength=30000")));
+   if(c.length)out+=panel("Добавить урок",form("lesson",choose("course_id","Курс",opts(c,"title"))+field("title","Название","text","","required maxlength=150")+choose("kind","Тип",[["theory","Теория"],["practice","Практика"]])+area("body","Содержание","","required maxlength=30000")+area("code","Пример кода","","maxlength=10000")));
   }
   return out;
  }
@@ -85,7 +108,7 @@
   let out=panel("Учебные группы",table(["Группа","Преподаватель","Участники"],rows));
   if(profile.role==="admin"){
    const teachers=p.filter(x=>x.role==="teacher"),students=p.filter(x=>x.role==="student");
-   out+=panel("Создать группу",form("group",field("name","Название","text","","required maxlength=100")+choose("teacher_id","Преподаватель",[["","Не назначен"],...opts(teachers,"display_name")],"",false)));
+   out+=panel("Создать группу",form("group",field("group_code","Код группы","text","","required maxlength=30")+field("name","Название","text","","required maxlength=100")+choose("teacher_id","Преподаватель",[["","Не назначен"],...opts(teachers,"display_name")],"",false)));
    if(g.length&&teachers.length)out+=panel("Назначить преподавателя",form("teacher",choose("group_id","Группа",opts(g))+choose("teacher_id","Преподаватель",opts(teachers,"display_name"))));
    if(g.length&&students.length)out+=panel("Добавить студента",form("member",choose("group_id","Группа",opts(g))+choose("student_id","Студент",opts(students,"display_name"))));
   }
@@ -97,7 +120,7 @@
    let h=`<p>${E(name(g,x.group_id))} · Срок: ${E(x.due_date||"Без срока")}</p><p>${E(x.description)}</p>`;
    if(profile.role==="student"){
     const sub=s.find(y=>y.assignment_id===x.id&&y.student_id===user.id);
-    h+=sub?`<p>${tag(sub.grade==null?"На проверке":"Оценка "+sub.grade+"/5")}</p><pre>${E(sub.answer)}</pre><p>${E(sub.feedback||"")}</p>`:form("submit",hid("assignment_id",x.id)+area("answer","Решение","","required maxlength=20000"),"Отправить на проверку");
+    h+=sub?`<p>${tag(sub.grade==null?"На проверке":"Оценка "+sub.grade+"/5")}</p><pre>${E(sub.answer)}</pre><p>${E(sub.feedback||"")}</p>`+form("submit",hid("assignment_id",x.id)+area("answer","Повторная сдача",sub.answer,"required maxlength=20000"),"Отправить повторно"):form("submit",hid("assignment_id",x.id)+area("answer","Решение","","required maxlength=20000"),"Отправить на проверку");
    }
    return entry(E(x.title),h);
   }).join("");
@@ -118,76 +141,86 @@
   if(profile.role!=="student"&&g.length)out+=panel("Добавить занятие",form("schedule",choose("group_id","Группа",opts(g))+field("title","Название","text","","required maxlength=150")+field("starts_at","Дата и время","datetime-local"),"Добавить"));
   return out;
  }
- async function render(){
+ async function render(standalone=false){
   const n=++generation;if(!user){auth();return;}
   try{
    const p=await ok(q("profiles").eq("id",user.id).single());if(n!==generation)return;
    profile=p;if(!tabs[p.role])throw Error("Неизвестная роль.");
-   if(!tabs[p.role].some(([t])=>t===tab))tab="overview";
+   if(!tabs[p.role].some(([t])=>t===tab)&&!(standalone&&tab==="lesson"))tab="overview";
    let body="";
    if(tab==="home")body=await homeView();
    else if(["theory","practice","materials","search"].includes(tab))body=await libraryView();
    else if(tab==="overview")body=await overview();
    else if(tab==="courses")body=await courseView();
+   else if(tab==="lesson")body=await lessonView();
+   else if(tab==="videos")body=await videosView();
+   else if(tab==="contact")body=await contactView();
+   else if(tab==="feedback"&&p.role==="admin")body=await feedbackView();
+   else if(tab==="audit"&&p.role==="admin")body=await auditView();
+   else if(tab==="grades"&&p.role==="student")body=await gradesView();
    else if(tab==="users")body=await userView();
    else if(tab==="groups")body=await groupsView();
    else if(tab==="tasks")body=await tasksView();
    else if(tab==="review")body=await reviewView();
    else if(tab==="schedule")body=await scheduleView();
    else if(tab==="profile")body=panel("Личные данные",form("profile",field("name","Имя","text",p.display_name,"required maxlength=100")+area("bio","О себе",p.bio,"maxlength=1000")));
-   if(n===generation)shell(body);
-  }catch(e){if(n===generation){fail(e);root.innerHTML=`<section class="auth-card"><h1>Не удалось загрузить кабинет</h1>${button("reload","Повторить")}</section>`;logout.hidden=false;}}
+   if(n===generation){if(standalone)publicPage(({courses:"Курсы программирования",theory:"Теория",practice:"Практика",materials:"Библиотека материалов",search:"Поиск",videos:"Видеоуроки",contact:"Обратная связь",lesson:"Учебный материал"})[tab]||"Обучение",body);else shell(body);}
+  }catch(e){if(n===generation){showPage();fail(e);root.innerHTML=`<section class="auth-card"><h1>Не удалось загрузить кабинет</h1>${button("reload","Повторить")}</section>`;logout.hidden=false;}}
  }
  async function refresh(){
   const r=await db.auth.getUser();
-  if(r.error||!r.data.user){user=null;profile=null;auth();return;}
-  user=r.data.user;if(recovery){auth("new-password");return;}await render();
+  if(r.error||!r.data.user){user=null;profile=null;ready=true;await handleRoute();return;}
+  user=r.data.user;profile=await ok(q("profiles").eq("id",user.id).single());ready=true;navAuth();if(recovery){auth("new-password");return;}await handleRoute();
  }
  db.auth.onAuthStateChange((event,session)=>{
   if(event==="PASSWORD_RECOVERY"){recovery=true;setTimeout(()=>auth("new-password"),0);}
-  else if(event==="SIGNED_OUT"){user=null;profile=null;generation++;setTimeout(()=>auth(),0);}
-  else if(event==="SIGNED_IN"||event==="INITIAL_SESSION"){if(!recovery)setTimeout(()=>{if(session)refresh().catch(fail);else auth();},0);}
+  else if(event==="SIGNED_OUT"){user=null;profile=null;generation++;setTimeout(()=>{ready=true;navigate("home");},0);}
+  else if(event==="SIGNED_IN"||event==="INITIAL_SESSION"){if(!recovery)setTimeout(()=>{if(session)refresh().catch(fail);else{ready=true;handleRoute().catch(fail);}},0);}
  });
  document.addEventListener("click",async e=>{
   const b=e.target.closest("[data-tab],[data-action]");if(!b)return;message();
-  if(b.dataset.tab){e.preventDefault();tab=b.dataset.tab;selectedCourse=null;await render();return;}
-  const a=b.dataset.action;if(a.startsWith("auth-")){auth(a.slice(5));return;}
+  if(b.dataset.tab){e.preventDefault();selectedCourse=null;navigate("cabinet/"+b.dataset.tab);return;}
+  const a=b.dataset.action;if(a.startsWith("auth-")){navigate(a.slice(5));return;}
   if(a==="reload"){await refresh();return;}
-  if(a==="open-course"){selectedCourse=String(b.dataset.id);tab="courses";await render();return;}
-  if(a==="all-courses"){selectedCourse=null;tab="courses";await render();return;}
+  if(a==="open-course"){const c=await all("courses");const found=c.find(x=>String(x.id)===b.dataset.id);if(found)navigate("course/"+encodeURIComponent(found.title));return;}
+  if(a==="all-courses"){navigate("courses");return;}
   if(a==="progress"&&user){b.disabled=true;try{
    const id=String(b.dataset.id);
    const p=await ok(q("learning_progress").eq("user_id",user.id).eq("lesson_id",id));
    if(p.length)await ok(db.from("learning_progress").delete().eq("user_id",user.id).eq("lesson_id",id));
    else await ok(db.from("learning_progress").insert({user_id:user.id,lesson_id:id}));
-   await render();
+   await handleRoute();
   }catch(e){fail(e);}finally{b.disabled=false;}}
  });
- logout.addEventListener("click",async()=>{try{await ok(db.auth.signOut());user=null;profile=null;recovery=false;generation++;auth();message("Вы вышли из аккаунта.");}catch(e){fail(e);}});
+ logout.addEventListener("click",async()=>{try{await ok(db.auth.signOut());user=null;profile=null;recovery=false;generation++;navigate("home");message("Вы вышли из аккаунта.");}catch(e){fail(e);}});
+ window.addEventListener("hashchange",()=>handleRoute().catch(fail));
  document.addEventListener("submit",async e=>{
-  const f=e.target;if(!f.matches("form[data-act]"))return;e.preventDefault();if(busy)return;
+  const f=e.target;if(f.id==="demoSearch"){e.preventDefault();navigate("search/"+encodeURIComponent(f.querySelector("input").value.trim()));return;}if(!f.matches("form[data-act]"))return;e.preventDefault();if(busy)return;
   busy=true;const b=f.querySelector("button[type=submit]");b.disabled=true;message();
   const v=Object.fromEntries(new FormData(f)),a=f.dataset.act;
   try{
-   if(a==="search"){searchTerm=v.query||"";tab="search";await render();return;}
-   if(a==="register"){const r=await ok(db.auth.signUp({email:v.email.trim(),password:v.password,options:{data:{display_name:v.name.trim()},emailRedirectTo:redirect.href}}));f.reset();if(r.session)await refresh();else{auth();message("Если регистрация доступна, проверьте письмо подтверждения. Без подтверждения вход невозможен.");}return;}
-   if(a==="login"){await ok(db.auth.signInWithPassword({email:v.email.trim(),password:v.password}));f.reset();await refresh();return;}
+   if(a==="search"){navigate("search/"+encodeURIComponent(v.query||""));return;}
+   if(a==="register"){const r=await ok(db.auth.signUp({email:v.email.trim(),password:v.password,options:{data:{display_name:v.name.trim()},emailRedirectTo:redirect.href}}));f.reset();if(r.session){location.hash="#profile";await refresh();}else{auth();message("Если регистрация доступна, проверьте письмо подтверждения. Без подтверждения вход невозможен.");}return;}
+   if(a==="login"){await ok(db.auth.signInWithPassword({email:v.email.trim(),password:v.password}));f.reset();location.hash="#profile";await refresh();return;}
    if(a==="reset"){await ok(db.auth.resetPasswordForEmail(v.email.trim(),{redirectTo:redirect.href}));message("Если аккаунт существует и отправка почты настроена, проверьте письмо.");f.reset();return;}
    if(a==="new-password"){await ok(db.auth.updateUser({password:v.password}));recovery=false;await refresh();message("Пароль обновлён.");return;}
    if(!user||!profile)throw Error("Войдите в аккаунт.");
    if(a==="profile")await ok(db.from("profiles").update({display_name:v.name.trim(),bio:v.bio}).eq("id",user.id).select("id").single());
    else if(a==="role")await ok(db.rpc("set_academy_role",{target:v.target,new_role:v.role}));
-   else if(a==="group")await ok(db.from("study_groups").insert({name:v.name,teacher_id:v.teacher_id||null}));
+   else if(a==="group")await ok(db.from("study_groups").insert({name:v.name,group_code:v.group_code,teacher_id:v.teacher_id||null}));
    else if(a==="teacher")await ok(db.from("study_groups").update({teacher_id:v.teacher_id}).eq("id",v.group_id).select("id").single());
    else if(a==="member")await ok(db.from("group_members").insert({group_id:Number(v.group_id),student_id:v.student_id}));
    else if(a==="course")await ok(db.from("courses").insert({title:v.title,description:v.description}));
-   else if(a==="lesson")await ok(db.from("lessons").insert({course_id:Number(v.course_id),title:v.title,body:v.body,kind:v.kind}));
+   else if(a==="lesson")await ok(db.from("lessons").insert({course_id:Number(v.course_id),title:v.title,body:v.body,kind:v.kind,code_example:v.code||""}));
    else if(a==="assignment")await ok(db.from("assignments").insert({group_id:Number(v.group_id),title:v.title,description:v.description,due_date:v.due_date||null}));
-   else if(a==="submit")await ok(db.from("submissions").insert({assignment_id:Number(v.assignment_id),answer:v.answer}));
+   else if(a==="submit")await ok(db.rpc("resubmit_academy",{a:Number(v.assignment_id),solution:v.answer}));
+   else if(a==="video")await ok(db.from("video_lessons").insert({course_id:Number(v.course_id),title:v.title,url:v.url,description:v.description}));
+   else if(a==="contact")await ok(db.from("feedback_messages").insert({message:v.message}));
+   else if(a==="feedback-read")await ok(db.from("feedback_messages").update({status:"read"}).eq("id",v.id).select("id").single());
    else if(a==="grade")await ok(db.from("submissions").update({grade:Number(v.grade),feedback:v.feedback}).eq("id",v.id).select("id").single());
    else if(a==="schedule")await ok(db.from("class_schedule").insert({group_id:Number(v.group_id),title:v.title,starts_at:new Date(v.starts_at).toISOString()}));
    else throw Error("Неизвестная операция");
-   await render();message("Изменения сохранены в базе данных.");
+   await handleRoute();message("Изменения сохранены в базе данных.");
   }catch(e){fail(e);}finally{busy=false;b.disabled=false;}
  });
 })("sb_publishable_5aA-ptioptg2kSJoDrOoHg_2_JqIFxF");
